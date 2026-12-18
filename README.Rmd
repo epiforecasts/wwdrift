@@ -12,7 +12,7 @@ knitr::opts_chunk$set(
   message = FALSE, warning = FALSE
 )
 ```
-# wwdrift: reading the drift in wastewater
+# wwdrift: joint fitting of sequencing reads from wastewater and clinical data
 
 <!-- badges: start -->
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
