@@ -1,15 +1,19 @@
+<!-- Thanks for opening this pull request! Below we have provided a suggested template for PRs to this repository and a checklist to complete before opening a PR -->
+
 ## Description
 
-This PR closes #
+This PR closes #<issue-number>.
 
-<!-- What does this PR change, and why? -->
+[Describe the changes that you made in this pull request.]
 
 ## Checklist
 
 - [ ] My PR is based on a package issue and I have explicitly linked it.
-- [ ] I have added an entry to `NEWS.md`.
-- [ ] I have run `devtools::check()` (or CI is green).
-- [ ] New or changed Stan functions have tests against an R reference implementation.
-- [ ] `vignettes/model_definition.Rmd` is updated, including the notation table (or the PR does not change the model).
-- [ ] `simulate_data()` generates any new data stream or parameter.
-- [ ] Recovery check in `dev/fit_simulated.R` passes (no divergences, R-hat < 1.01, truth within the 90% interval).
+- [ ] I have included the target issue or issues in the PR title in the for Issue(s) *issue-numbers*: PR title
+- [ ] I have read the [contribution guidelines](https://github.com/epinowcast/.github/blob/main/CONTRIBUTING.md).
+- [ ] I have tested my changes locally.
+- [ ] I have added or updated unit tests where necessary.
+- [ ] I have updated the documentation if required.
+- [ ] My code follows the established coding standards.
+- [ ] I have added a news item linked to this PR.
+- [ ] I have reviewed CI checks for this PR and addressed them as far as I am able.
