@@ -1,0 +1,20 @@
+.Rproj.user
+*.Rproj
+.Rhistory
+.RData
+.DS_Store
+.vscode
+docs
+/doc/
+/Meta/
+inst/doc
+*.rds
+*.html
+*.pdf
+.claude/settings.local.json
+# Compiled Stan model binaries
+inst/stan/*
+!inst/stan/*.stan
+!inst/stan/functions/
+# Local notes on porting from wwinference
+PORTING.md

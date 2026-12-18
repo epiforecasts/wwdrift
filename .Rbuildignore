@@ -1,0 +1,14 @@
+^LICENSE\.md$
+^README\.Rmd$
+^\.github$
+^\.pre-commit-config\.yaml$
+^\.lintr$
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.vscode$
+^\.claude$
+^dev$
+^PORTING\.md$
+^doc$
+^Meta$
+^LICENSE$

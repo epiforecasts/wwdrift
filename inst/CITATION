@@ -1,0 +1,11 @@
+citHeader("To cite wwdrift in publications please use the following.")
+
+bibentry(
+  bibtype = "Manual",
+  license = "Apache-2.0",
+  title = "wwdrift: Strain-specific infection dynamics from wastewater metagenomic and clinical data",
+  author = "Kaitlyn E. Johnson",
+  year = 2026,
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/epiforecasts/wwdrift"
+)

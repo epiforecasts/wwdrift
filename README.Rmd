@@ -1,0 +1,68 @@
+---
+output: github_document
+---
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "",
+  fig.path = file.path("man", "figures", "README-"),
+  out.width = "100%",
+  message = FALSE, warning = FALSE
+)
+```
+# wwdrift: reading the drift in wastewater
+
+<!-- badges: start -->
+[![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![R-CMD-check](https://github.com/epiforecasts/wwdrift/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/epiforecasts/wwdrift/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/epiforecasts/wwdrift/branch/main/graph/badge.svg)](https://app.codecov.io/gh/epiforecasts/wwdrift)
+[![Apache 2.0 license](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/epiforecasts/wwdrift/blob/main/LICENSE)
+<!-- badges: end -->
+
+## Summary
+
+```{r, results = "asis", echo = FALSE}
+desc_file <- read.dcf("DESCRIPTION")
+description <- gsub("\n[ ]+", " ", desc_file[1, "Description"])
+cat(description)
+```
+
+This package is in early development and has no user-facing functionality yet.
+
+## Installation
+
+<details><summary>Installing the package</summary>
+
+Install the development version from GitHub:
+
+```r
+install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+remotes::install_github("epiforecasts/wwdrift")
+```
+
+Fitting models needs CmdStan, which can be installed with `cmdstanr::install_cmdstan()`.
+
+</details>
+
+## Acknowledgements
+
+`wwdrift` builds on the Stan functions and modelling conventions of [`wwinference`](https://github.com/cdcgov/ww-inference-model), ported from commit [`76d8638`](https://github.com/cdcgov/ww-inference-model/commit/76d8638).
+
+## Contributing
+
+We welcome contributions. Please open an [issue](https://github.com/epiforecasts/wwdrift/issues) to report a bug or suggest a feature, or a [pull request](https://github.com/epiforecasts/wwdrift/pulls).
+
+## Citation
+
+If you use `wwdrift` in your work, please cite it with `citation("wwdrift")`:
+
+```{r, echo = FALSE}
+print(citation("wwdrift"), bibtex = TRUE)
+```
+
+## Contributors
+
+<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
+<!-- ALL-CONTRIBUTORS-LIST:END -->
