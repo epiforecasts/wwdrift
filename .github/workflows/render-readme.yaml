@@ -40,6 +40,9 @@ jobs:
 
       - name: Update contributors
         if: github.ref == 'refs/heads/main'
+        # allcontributors errors on repos with no issues yet; don't let that
+        # stop the README from rendering
+        continue-on-error: true
         run: allcontributors::add_contributors(format = "text")
         shell: Rscript {0}
 
