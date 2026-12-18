@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# wwdrift: reading the drift in wastewater
+# wwdrift: joint fitting of sequencing reads from wastewater and clinical data
 
 <!-- badges: start -->
 
