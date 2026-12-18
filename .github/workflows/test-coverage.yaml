@@ -41,5 +41,11 @@ jobs:
           num-cores: 2
 
       - name: Test coverage
-        run: covr::codecov(quiet = FALSE, token = "${{ secrets.CODECOV_TOKEN }}")
+        run: |
+          # Computing coverage runs the tests, so test failures still fail the job
+          cov <- covr::package_coverage(quiet = FALSE)
+          print(cov)
+          # Upload is allowed to fail until Codecov is set up for this repo
+          # (CODECOV_TOKEN secret). Remove try() once it is.
+          try(covr::codecov(coverage = cov, token = "${{ secrets.CODECOV_TOKEN }}"))
         shell: Rscript {0}
