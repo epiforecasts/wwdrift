@@ -59,6 +59,18 @@ From strain-specific incident infections $I_{s,t}$, we obtain a shedding traject
 
 $$S_{s,t} = \sum_{\tau} I_{s,t-\tau}\, p_s(\tau)$$
 
+We model the shedding kinetics $s(\tau)$ as a discretized, scaled triangular distribution[\^Larremore2021]:
+
+
+$$
+\log_{10}[s^\mathrm{cont}(\tau)] = \begin{cases}
+  V_\mathrm{peak} \frac{\tau}{\tau_\mathrm{peak}} & \tau \leq \tau_\mathrm{peak} \\
+  V_\mathrm{peak} \left( 1 - \frac{\tau - \tau_\mathrm{peak}}{\tau_\mathrm{shed} - \tau_\mathrm{peak}} \right) & \tau_\mathrm{peak} < \tau \leq \tau_\mathrm{shed} \\
+  0 & \tau > \tau_\mathrm{shed}
+\end{cases}
+$$
+where $V_\mathrm{peak}$ is the peak number or viral genomes shed on any day, $\tau_\mathrm{peak}$ is the time from infection to peak shedding, and $\tau_\mathrm{shed}$ is the total duration of shedding.
+
 We then obtain the per-capita abundance of viral genomes in wastewater, $C_{s,t}$ :
 
 $$C_{s,t} = \kappa_s\, \frac{S_{s,t}}{N}$$ where $N$ is the catchment population and $\kappa_s$ is a strain-specific scaling. $\kappa_s$ absorbs strain-specific genome copies shed per infection, in-sewer persistence, probe capture efficiency and reference genome length. $\kappa_s$ cannot be separated from the absolute scale of incidence using wastewater alone. A hierarchical prior on $\log \kappa_s$ across strains stabilises strains with sparse data. We do not expect an informative prior on $\kappa_s$ to be available.
@@ -85,17 +97,13 @@ Variants within a virus share a reference, so per-variant read counts are not ob
 
 The observed number of reads mapped to the pathogen in sample $i$, $Y_t$, follows (a) with the expectation summed over variants: $$Y_{t} \sim \text{NegBin}(F_t e^{\eta_t} \sum_s C_{s,t(i)}, \phi) $$
 
-Following [\^Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,t}$ (reads mapping to that site) and alternate-allele count $A_{j,t}$:
-$$ A_{j,t} \sim \text{BetaBinomial}(D_{j,t}, p_{j,t}, \phi_A)$$
+Following [\^Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,t}$ (reads mapping to that site) and alternate-allele count $A_{j,t}$: $$ A_{j,t} \sim \text{BetaBinomial}(D_{j,t}, p_{j,t}, \phi_A)$$
 
- where $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error,  $D_{j,t}$ is the read depth at signature genomic site $j$, and $p_{j,t}$ is the expected alternate allele-frequency given by,
- $$p_{j,t} = \sum_s w_{s,t} m_{s,j} $$
-
+where $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error, $D_{j,t}$ is the read depth at signature genomic site $j$, and $p_{j,t}$ is the expected alternate allele-frequency given by, $$p_{j,t} = \sum_s w_{s,t} m_{s,j} $$
 
 where $w_{s,t}$ is the weight or proportion of each variant in the sample at time $t$, computed as:
 
-$$ w_{s,t} = \frac{C_{s,t}}{\sum_{s'} C_{s',t}} $$
-and $m\_{s,j}$ is the lineage barcode matrix (1 if lineage $s$ carries the alternate allele at site $j$) and .
+$$ w_{s,t} = \frac{C_{s,t}}{\sum_{s'} C_{s',t}} $$ and $m\_{s,j}$ is the lineage barcode matrix (1 if lineage $s$ carries the alternate allele at site $j$) and .
 
 ## Expected clinical cases/hospital admissions model
 
@@ -105,9 +113,9 @@ $$
 H(t)= \omega(t)N \sum_{s}\rho_s \sum_{\tau =0}^{\tau = T_d}I_{s, t-\tau}d(\tau)
 $$
 
+Where $N$ is the population size and $T_d$ is the maximum delay from infection to hospitalization that we consider. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype.
 
-Where $T_d$ is the maximum delay from infection to hospitalization that we consider. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype and $\omega(t)$ accounts for day-of-week effects in hospital reporting. If $t$ and $t'$ are the same day of the week, $\omega(t) = \omega(t')$. The seven values that $\omega(t)$ takes on (given by the length-7 vector $\vec{\omega}$) are constrained to be non-negative and have a mean of 1 (so $\frac{\vec{\omega}}{7}$ is a simplex).
-This allows us to model the possibility that certain days of the week could have systematically high or low admissions reporting while holding the predicted weekly total reported admissions constant (i.e. the predicted weekly total is the same with and without these day-of-week reporting effects).
+$\omega(t)$ accounts for day-of-week effects in hospital reporting. If $t$ and $t'$ are the same day of the week, $\omega(t) = \omega(t')$. The seven values that $\omega(t)$ takes on (given by the length-7 vector $\vec{\omega}$) are constrained to be non-negative and have a mean of 1 (so $\frac{\vec{\omega}}{7}$ is a simplex). This allows us to model the possibility that certain days of the week could have systematically high or low admissions reporting while holding the predicted weekly total reported admissions constant (i.e. the predicted weekly total is the same with and without these day-of-week reporting effects).
 
 ### Hospital admissions or cases observation model(s)
 
@@ -115,10 +123,34 @@ If only weekly data are available, we sum over the 7-days of the week to obtain 
 
 #### Observation model of count data of cases or hospital admissions
 
-#### Observation model of percent of visits or per capita cases or hospital admissions
+We model the observed hospital admission counts $H^{obs}_t$ as:
 
-## Expected strain-proportions model
+$$H^{obs}_t \sim \mathrm{NegBinom}(H(t), \phi_h)$$
 
-#### Observation model of clinical subtypes
+#### Observation model of percent of visits or per capita hospital admissions
 
-#### Observation model of clinical genomic sequences of a particular variant
+We model the observed percent of ED visits due to a virus, $p_t^{obs}$ as:
+
+$$\log(p^{obs}_t) \sim \text{Normal}(\log(\pi_t), \sigma_H)$$
+
+where $\pi_t = \frac{H(t)}{V(t)}$ where $V(t) = H(t) + b(t)$ where $b(t)$ is some baseline rate of non-pathogen-specific ED visits. =
+
+## Observation model of clinica strain-proportions
+
+Whether we have subtype-resolved positive tests or clinical genomes designated a particular variant, we will fit a multinomial observation model to to the observed distribution of individual-level clinical tests of a particular subtype/variant $T_{s,t}$:
+
+$$
+T_{s,t} \sim \text{Multinomial}(\sum_s T_{s,t}, \theta_{s,t} )
+$$
+
+Where $\theta_{s,t}$ is the model-predicted strain's share of clinical strain tests. In the simplest case, this could be treated as the model predicted share of infections e.g. ( $\theta_{s,t} = \frac{I_{s,t}}{\sum_s' I_{s',t}}$ ) or the model predicted share of hospital admissions ( $\theta_{s,t} = \frac{\rho_s \sum_{\tau}I_{s, t-\tau}d(\tau)}{ \sum_{s}\rho_s \sum_{\tau}I_{s, t-\tau}d(\tau)}$.) However, lab testing and/or clinical genomic sequences likely comes from a mixture of severe (hospitalised) and cases in a clinic, reflecting community cases. We can estimate or set the share $q$ of strain tests that come from the community, and assume the rest are from the hospitalised patients, in proportion to the infections times the severity. Therefore each subtypes infections are weighted by $\omega_s$ where:
+
+$$
+\omega_s = q + (1 - q) \, \frac{h_s}{\bar h}, \qquad \bar h = \tfrac{1}{s} \textstyle\sum_s h_s,
+$$
+
+Which would then define $\theta_{s,t} =  \frac{w_sI_{s,t}}{\sum_s' I_{s',t}}$
+
+### Fitting different combinations of data streams
+
+The model is set up to fit jointly any combination of data streams (wastewater metagenomic read counts, clinical cases, and/or strain-resolved clinical case counts). Without strong priors, not all parameters are identifiable without anchoring to other datasets. For example, strain-resolved severity might require
