@@ -10,7 +10,7 @@ output:
     toc: true
 pkgdown:
   as_is: true
-bibliography: library.bib
+bibliography: references.bib
 csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa-numeric-superscript-brackets.csl
 link-citations: true
 vignette: >
@@ -21,13 +21,13 @@ vignette: >
 
 # Overview
 
-This document details the generative model used by `wwdrift` to infer strain-specific infection dynamics jointly from wastewater metagenomic sequencing data and clinical surveillance data. This package is intended to be flexibly fit to one or more data streams that reflect both transmission dynamics and evolutionary dynamics, specifically the levels of infection of particular strains, broadly referring to viral subtypes or variants. We will describe the latent components of the model and the various observation models associated with each of the data streams.
+This document details the generative model used by `wwdrift` to infer strain-specific infection dynamics jointly from wastewater metagenomic sequencing data and clinical surveillance data. It builds off of the `wwinference` package [@johnson2026wwinference] and model definition, extending the model to incorporate multiple viral strains and a wider range of observed data streams. This package is intended to be flexibly fit to one or more data streams that reflect both transmission dynamics and evolutionary dynamics, specifically the levels of infection  and proportion of infections of particular strains (subtypes or variants). We will describe the latent components of the model and the various observation models associated with each of the data streams.
 
-The first version of this model will focus on fitting wastewater and clinical data from the same catchment area for a single location and viral strains. We will eventually extend this model to allow for a flexible structure mapping wastewater data streams and clinical data streams at different geographic granularities.
+The first version of this model will focus on fitting wastewater and clinical data from the same catchment area for a single location and strains. We will eventually extend this model to allow for a flexible structure mapping wastewater data streams and clinical data streams at different geographic granularities.
 
 ## Strain-specific infections
 
-This component assumes that latent strain-specific incident infections per capita $I_s(t)$ are generated from a renewal [\^Cori][\^EpiNow2][\^Epidemia] process described by:
+This component assumes that latent strain-specific incident infections per capita $I_s(t)$ are generated from a renewal [@Cori][@EpiNow2][@Epidemia] process described by:
 
 $$I_{s,t} = \mathcal{R}^{\text{adj}}_{t,s} \sum_{\tau = 1}^{\tau = T_G} I_{s,t-\tau}\, g(\tau,s) + \iota_s$$
 
@@ -37,7 +37,7 @@ Where $g(\tau,s)$ is the strain-specific discretized generation interval, which 
 
 #### Strain-specific infection feedback
 
-We decompose the strain-specific instantaneous reproduction number $\mathcal{R}_{s,t}$ into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [\^Asher2018]. It assumes that infection feedback depends on each strain's own recent infections (no cross immunity) weighted by the strain's generation interval, though a later extension will make feedback depend on total incidence to account for both cross-strain immunity and behaviour change in response to total observed incidence. The damping term is defined as:
+We decompose the strain-specific instantaneous reproduction number $\mathcal{R}_{s,t}$ into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [@Asher2018]. It assumes that infection feedback depends on each strain's own recent infections (no cross immunity) weighted by the strain's generation interval, though a later extension will make feedback depend on total incidence to account for both cross-strain immunity and behaviour change in response to total observed incidence. The damping term is defined as:
 
 $$ \mathcal{R}_{t,s}^{adj} = \mathcal{R}^\mathrm{u}_{t,s} \exp \left( -\gamma \sum_{\tau = 1}^{T_g}I_{s, t-\tau}g(\tau,s) \right) $$
 
@@ -69,6 +69,7 @@ $$
   0 & \tau > \tau_\mathrm{shed}
 \end{cases}
 $$
+
 where $V_\mathrm{peak}$ is the peak number or viral genomes shed on any day, $\tau_\mathrm{peak}$ is the time from infection to peak shedding, and $\tau_\mathrm{shed}$ is the total duration of shedding.
 
 We then obtain the per-capita abundance of viral genomes in wastewater, $C_{s,t}$ :
@@ -79,31 +80,53 @@ The form of the observation model then depends on whether we have reads mapped t
 
 ### Subtype-specific read count observation model
 
-We model the expected number of reads mapped to each subtype's reference genome with \$\mu\_{s,t}: <!--- Consider replacing t with i for the time points where samples were taken ---> $$\mu_{s,t} = F_tC_{s,t}e^{\eta_t}$$ where $F_t$ is the total number of filtered reads (the sequencing-depth offset) and $\eta_{t}$ is a sample-level random effect shared across subtypes that absorbs changes in the composition of the filtered read denominator and sample-to-sample variation in extraction and capture.
+We model the expected number of reads mapped to each subtype's reference genome with \$\mu\_{s,t}: <!--- Consider replacing t with i for the time points where samples were taken --->
+$$
+\mu_{s,t} = F_tC_{s,t}e^{\eta_t}
+$$
+where $F_t$ is the total number of filtered reads (the sequencing-depth offset) and $\eta_{t}$ is a sample-level random effect shared across subtypes that absorbs changes in the composition of the filtered read denominator and sample-to-sample variation in extraction and capture.
 
 The number of filtered reads of mapped to the subtype $s$ reference genome, $Y_{s,t}$ is modeled with a negative binomial:
 
-$$ Y_{s,t} \sim \text{NegBin}(\mu_{s,t},\phi)$$ where $\phi$ is the dispersion in the observed counts.
+$$
+Y_{s,t} \sim \text{NegBin}(\mu_{s,t},\phi)
+$$
+where $\phi$ is the dispersion in the observed counts.
 
 ### Subtype specific normalised read count observation model
 
 We note that if only normalised reads are available to fit to (e.g. reads per kilobase per million filtered reads, RPKMF), we can model the normalised reads $R_{s,t}$ as a lognormal, at the cost of losing the read-depth dependent sampling uncertainty.
 
-$$\log[R_{s,t}] \sim \mathrm{Normal}(\log[C_{s,t}], \sigma_{R})$$
+$$
+\log[R_{s,t}] \sim \mathrm{Normal}(\log[C_{s,t}], \sigma_{R})
+$$
 
 ### Allele count observation model
 
 Variants within a virus share a reference, so per-variant read counts are not observed. We fit two likelihoods that separately inform the level and the variant composition of the pathogen.
 
-The observed number of reads mapped to the pathogen in sample $i$, $Y_t$, follows (a) with the expectation summed over variants: $$Y_{t} \sim \text{NegBin}(F_t e^{\eta_t} \sum_s C_{s,t(i)}, \phi) $$
+The observed number of reads mapped to the pathogen in sample $i$, $Y_t$, follows (a) with the expectation summed over variants:
+$$
+Y_{t} \sim \text{NegBin}(F_t e^{\eta_t} \sum_s C_{s,t(i)}, \phi)
+$$
 
-Following [\^Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,t}$ (reads mapping to that site) and alternate-allele count $A_{j,t}$: $$ A_{j,t} \sim \text{BetaBinomial}(D_{j,t}, p_{j,t}, \phi_A)$$
+Following [@Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,t}$ (reads mapping to that site) and alternate-allele count $A_{j,t}$:
 
-where $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error, $D_{j,t}$ is the read depth at signature genomic site $j$, and $p_{j,t}$ is the expected alternate allele-frequency given by, $$p_{j,t} = \sum_s w_{s,t} m_{s,j} $$
+$$
+A_{j,t} \sim \text{BetaBinomial}(D_{j,t}, p_{j,t}, \phi_A)
+$$
 
-where $w_{s,t}$ is the weight or proportion of each variant in the sample at time $t$, computed as:
+where $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error, $D_{j,t}$ is the read depth at signature genomic site $j$, and $p_{j,t}$ is the expected alternate allele-frequency given by:
 
-$$ w_{s,t} = \frac{C_{s,t}}{\sum_{s'} C_{s',t}} $$ and $m\_{s,j}$ is the lineage barcode matrix (1 if lineage $s$ carries the alternate allele at site $j$) and .
+$$
+p_{j,t} = \sum_s w_{s,t} m_{s,j}
+$$
+
+where  $m_{s,j}$ is the lineage barcode matrix (1 if lineage $s$ carries the alternate allele at site $j$) and $w_{s,t}$ is the weight or proportion of each variant in the sample at time $t$, computed as:
+
+$$
+w_{s,t} = \frac{C_{s,t}}{\sum_{s'} C_{s',t}}
+$$
 
 ## Expected clinical cases/hospital admissions model
 
@@ -125,13 +148,17 @@ If only weekly data are available, we sum over the 7-days of the week to obtain 
 
 We model the observed hospital admission counts $H^{obs}_t$ as:
 
-$$H^{obs}_t \sim \mathrm{NegBinom}(H(t), \phi_h)$$
+$$
+H^{obs}_t \sim \mathrm{NegBinom}(H(t), \phi_h)
+$$
 
 #### Observation model of percent of visits or per capita hospital admissions
 
 We model the observed percent of ED visits due to a virus, $p_t^{obs}$ as:
 
-$$\log(p^{obs}_t) \sim \text{Normal}(\log(\pi_t), \sigma_H)$$
+$$
+\log(p^{obs}_t) \sim \text{Normal}(\log(\pi_t), \sigma_H)
+$$
 
 where $\pi_t = \frac{H(t)}{V(t)}$ where $V(t) = H(t) + b(t)$ where $b(t)$ is some baseline rate of non-pathogen-specific ED visits. =
 
@@ -153,4 +180,6 @@ Which would then define $\theta_{s,t} =  \frac{w_sI_{s,t}}{\sum_s' I_{s',t}}$
 
 ### Fitting different combinations of data streams
 
-The model is set up to fit jointly any combination of data streams (wastewater metagenomic read counts, clinical cases, and/or strain-resolved clinical case counts). Without strong priors, not all parameters are identifiable without anchoring to other datasets. For example, strain-resolved severity might require
+The model is set up to fit jointly any combination of data streams (wastewater metagenomic read counts, clinical cases, and/or strain-resolved clinical case counts). Without strong priors, not all parameters are identifiable without anchoring to other datasets. For example, strain-resolved severity might require clinical cases, wastewater reads, and clinical strain proportions.
+
+# References
