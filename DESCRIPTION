@@ -20,7 +20,12 @@ Depends:
     R (>= 4.1.0)
 Imports:
     cmdstanr,
-    posterior
+    posterior,
+    bookdown,
+    knitr,
+    rmarkdown,
+    spelling,
+    testthat (>= 3.1.9)
 Suggests:
     spelling,
     testthat (>= 3.1.9)
