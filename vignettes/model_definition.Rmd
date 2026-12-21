@@ -33,11 +33,11 @@ Throughout, strains are indexed by $s = 1, \dots, K$ and days by $t$. A strain i
 
 This component assumes that latent strain-specific incident infections per capita $I_{s,t}$ are generated from a renewal process [@Cori; @EpiNow2; @Epidemia] described by:
 
-$$I_{s,t} = \mathcal{R}^\mathrm{adj}_{s,t} \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g(\tau) + \iota_s$$
+$$I_{s,t} = \mathcal{R}^\mathrm{adj}_{s,t} \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g_s(\tau) + \iota_s$$
 
-where $g(\tau)$ is the discretised generation interval, which describes the distribution of times from incident infection to secondary infection, and $T_g$ is the maximum generation interval. $\mathcal{R}^\mathrm{adj}_{s,t}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$. $\iota_s$ is a strain-specific per capita importation term, which means that incidence of a strain never collapses to zero and the strain regrows whenever $\mathcal{R}^\mathrm{adj}_{s,t} > 1$.
+where $g_s(\tau)$ is the discretised generation interval of strain $s$, which describes the distribution of times from incident infection to secondary infection, and $T_g$ is the maximum generation interval. $\mathcal{R}^\mathrm{adj}_{s,t}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$. $\iota_s$ is a strain-specific per capita importation term, which means that incidence of a strain never collapses to zero and the strain regrows whenever $\mathcal{R}^\mathrm{adj}_{s,t} > 1$.
 
-The generation interval is shared across strains to start, with the same fixed values or priors as `wwinference`. Strain-specific generation intervals are a later extension.
+To start, every strain's generation interval uses the same fixed values or priors as `wwinference`, so $g_s(\tau)$ is identical across strains. Strain-specific values or priors can be introduced later. If the generation interval parameters are estimated, they should be pooled across strains, as the data alone cannot distinguish strain-specific generation intervals from strain-specific reproduction numbers.
 
 ### Initial conditions
 
@@ -51,7 +51,7 @@ where $I_{s,0}$ is the initial per capita incidence of strain $s$ and $r_s$ is i
 
 We decompose the strain-specific instantaneous reproduction number into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [@Asher2018]. We assume that infection feedback depends on each strain's own recent infections (no cross-immunity), weighted by the generation interval. A later extension will make feedback depend on total incidence, to account for both cross-strain immunity and behaviour change in response to total incidence. The damping term is defined as:
 
-$$\mathcal{R}^\mathrm{adj}_{s,t} = \mathcal{R}^\mathrm{u}_{s,t} \exp \left( -\gamma \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g(\tau) \right)$$
+$$\mathcal{R}^\mathrm{adj}_{s,t} = \mathcal{R}^\mathrm{u}_{s,t} \exp \left( -\gamma \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g_s(\tau) \right)$$
 
 where $\gamma$ is the *infection feedback term* controlling the strength of the damping on $\mathcal{R}^\mathrm{adj}_{s,t}$, and the summation is analogous to the "force of infection".
 
@@ -73,7 +73,7 @@ From strain-specific incident infections $I_{s,t}$, we obtain a shedding traject
 
 $$S_{s,t} = \sum_{\tau = 0}^{\tau_\mathrm{shed}} I_{s,t-\tau}\, p(\tau)$$
 
-As for the generation interval, the shedding kinetics are shared across strains to start. We model them as a discretised, scaled triangular distribution [@Larremore2021]:
+The shedding kinetics are shared across strains to start. We model them as a discretised, scaled triangular distribution [@Larremore2021]:
 
 $$
 \log_{10}[p^\mathrm{cont}(\tau)] = \begin{cases}
@@ -213,7 +213,7 @@ The model can be fitted jointly to any combination of data streams (wastewater m
 | $I_{s,t}$ | Per capita incident infections | strain, day |
 | $I_{s,0}$, $r_s$ | Initial per capita incidence and initial growth rate | strain |
 | $\iota_s$ | Per capita importation | strain |
-| $g(\tau)$, $T_g$ | Generation interval and its maximum | shared |
+| $g_s(\tau)$, $T_g$ | Generation interval and its maximum | strain |
 | $\mathcal{R}^\mathrm{u}_{s,t}$, $\mathcal{R}^\mathrm{adj}_{s,t}$ | Unadjusted and feedback-adjusted instantaneous reproduction number | strain, day |
 | $\gamma$ | Infection feedback strength | shared |
 | $\beta$, $\sigma_r$ | Autoregression coefficient and standard deviation of the weekly process | shared |
