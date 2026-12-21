@@ -21,165 +21,225 @@ vignette: >
 
 # Overview
 
-This document details the generative model used by `wwdrift` to infer strain-specific infection dynamics jointly from wastewater metagenomic sequencing data and clinical surveillance data. It builds off of the `wwinference` package [@johnson2026wwinference] and model definition, extending the model to incorporate multiple viral strains and a wider range of observed data streams. This package is intended to be flexibly fit to one or more data streams that reflect both transmission dynamics and evolutionary dynamics, specifically the levels of infection  and proportion of infections of particular strains (subtypes or variants). We will describe the latent components of the model and the various observation models associated with each of the data streams.
+This document details the generative model used by `wwdrift` to infer strain-specific infection dynamics jointly from wastewater metagenomic sequencing data and clinical surveillance data. It builds on the `wwinference` package and its model definition [@johnson2026wwinference], extending the model to incorporate multiple viral strains and a wider range of observed data streams. The package is intended to be fitted flexibly to one or more data streams that reflect both transmission dynamics and evolutionary dynamics, specifically the level of infections and the proportion of infections from particular strains (subtypes or variants). We describe the latent components of the model and then the observation model for each data stream.
 
-The first version of this model will focus on fitting wastewater and clinical data from the same catchment area for a single location and strains. We will eventually extend this model to allow for a flexible structure mapping wastewater data streams and clinical data streams at different geographic granularities.
+The first version of this model fits wastewater and clinical data from the same catchment area for a single location. We will later extend it to allow a flexible structure mapping wastewater and clinical data streams at different geographic granularities.
+
+Throughout, strains are indexed by $s = 1, \dots, K$ and days by $t$. A strain is a subtype or a variant, depending on the granularity of the analysis. Wastewater samples are indexed by $i$, with sample $i$ collected on day $t(i)$. See the [Notation](#notation) appendix for a summary of all symbols.
+
+# Latent infection model
 
 ## Strain-specific infections
 
-This component assumes that latent strain-specific incident infections per capita $I_s(t)$ are generated from a renewal [@Cori][@EpiNow2][@Epidemia] process described by:
+This component assumes that latent strain-specific incident infections per capita $I_{s,t}$ are generated from a renewal process [@Cori; @EpiNow2; @Epidemia] described by:
 
-$$I_{s,t} = \mathcal{R}^{\text{adj}}_{t,s} \sum_{\tau = 1}^{\tau = T_G} I_{s,t-\tau}\, g(\tau,s) + \iota_s$$
+$$I_{s,t} = \mathcal{R}^\mathrm{adj}_{s,t} \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g(\tau) + \iota_s$$
 
-Where $g(\tau,s)$ is the strain-specific discretized generation interval, which describes the distribution of times from incident infection to secondary infection, $\mathcal{R}_{t,s}^{adj}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$, and $\iota_s$ is a strain-specific importation term, which means that incidence of a particular strain never collapses to zero and the strain regrows whenever $\mathcal{R}^{adj}_{t,s} > 1$. $T_g$ is the maximum generation interval.
+where $g(\tau)$ is the discretised generation interval, which describes the distribution of times from incident infection to secondary infection, and $T_g$ is the maximum generation interval. $\mathcal{R}^\mathrm{adj}_{s,t}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$. $\iota_s$ is a strain-specific per capita importation term, which means that incidence of a strain never collapses to zero and the strain regrows whenever $\mathcal{R}^\mathrm{adj}_{s,t} > 1$.
 
-#### Strain-specific instantaneous reproduction number
+The generation interval is shared across strains to start, with the same fixed values or priors as `wwinference`. Strain-specific generation intervals are a later extension.
 
-#### Strain-specific infection feedback
+### Initial conditions
 
-We decompose the strain-specific instantaneous reproduction number $\mathcal{R}_{s,t}$ into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [@Asher2018]. It assumes that infection feedback depends on each strain's own recent infections (no cross immunity) weighted by the strain's generation interval, though a later extension will make feedback depend on total incidence to account for both cross-strain immunity and behaviour change in response to total observed incidence. The damping term is defined as:
+Following `wwinference`, for each strain the renewal process is initialised with an exponential growth phase [@EpiNow2] before the calibration start time $t_0$:
 
-$$ \mathcal{R}_{t,s}^{adj} = \mathcal{R}^\mathrm{u}_{t,s} \exp \left( -\gamma \sum_{\tau = 1}^{T_g}I_{s, t-\tau}g(\tau,s) \right) $$
+$$I_{s,t} = I_{s,0} \exp(r_s t)$$
 
-where $\gamma$ is the *infection feedback term* controlling the strength of the damping on $\mathcal{R}_{t,s}$, and the summation is analogous to the "force of infection."
+where $I_{s,0}$ is the initial per capita incidence of strain $s$ and $r_s$ is its initial exponential growth rate.
 
-#### Strain-independent weekly random walk
+### Strain-specific infection feedback
 
-We assume that the unadjusted strain-specific reproduction number $\mathcal{R}^\mathrm{u}_{t,s}$ is a piecewise-constant function with weekly change points (i.e., if $t$ and $t'$ are days in the same week, then $\mathcal{R}^\mathrm{u}_{t,s}$ = $\mathcal{R}^\mathrm{u}_{t',s}$ ). To account for the dependence of the unadjusted strain-specific reproduction number in a given week on the previous week, we use a differenced auto-regressive process for the log-scale reproduction number. A log-scale representation is used to ensure that the reproduction number is positive and so that week-to-week changes are multiplicative rather than additive. This treats each strain as having completely independent dynamics from one another. Future extensions will consider constraining the strain-specific reproduction numbers to be single peak within a strain, and to model relationships between strain dynamics.
+We decompose the strain-specific instantaneous reproduction number into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [@Asher2018]. We assume that infection feedback depends on each strain's own recent infections (no cross-immunity), weighted by the generation interval. A later extension will make feedback depend on total incidence, to account for both cross-strain immunity and behaviour change in response to total incidence. The damping term is defined as:
 
-$$
-\log[\mathcal{R}^\mathrm{u}_{t_i, s}] \sim \mathrm{Normal}\left(\log[\mathcal{R}^\mathrm{u}_{t_{i-1}, s}] + \beta \left(\log[\mathcal{R}^\mathrm{u}_{t_{i-1},s}] - \log[\mathcal{R}^\mathrm{u}_{t_{i-2},s}]\right), \sigma_r \right)
-$$
+$$\mathcal{R}^\mathrm{adj}_{s,t} = \mathcal{R}^\mathrm{u}_{s,t} \exp \left( -\gamma \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, g(\tau) \right)$$
 
-where $t_i$, $t_{i-1}$, and $t_{i-2}$ are days in three successive weeks, $\beta$ is an autoregression coefficient which serves to make week-to-week changes correlated, and $\sigma_r$ determines the overall variation in week-to-week changes. We bound $\beta$ to be between 0 and 1 so that any changes in trend in $\mathcal{R}^\mathrm{u}_{t,s}$ are damped over time to a degree determined by $\beta$.
+where $\gamma$ is the *infection feedback term* controlling the strength of the damping on $\mathcal{R}^\mathrm{adj}_{s,t}$, and the summation is analogous to the "force of infection".
 
-## Wastewater shedding model
+### Strain-specific weekly differenced autoregressive process
 
-From strain-specific incident infections $I_{s,t}$, we obtain a shedding trajectory $S_{s,t}$ by convolving incidence with strain-specific shedding kinetics $p_s(\tau)$, the normalized proportion of virus shed $\tau$ days after infection for strain $s$.
-
-$$S_{s,t} = \sum_{\tau} I_{s,t-\tau}\, p_s(\tau)$$
-
-We model the shedding kinetics $s(\tau)$ as a discretized, scaled triangular distribution[\^Larremore2021]:
-
+We assume that the unadjusted strain-specific reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ is a piecewise-constant function with weekly change points (i.e., if $t$ and $t'$ are days in the same week, then $\mathcal{R}^\mathrm{u}_{s,t} = \mathcal{R}^\mathrm{u}_{s,t'}$). To account for the dependence of the reproduction number in a given week on the previous week, we use a differenced autoregressive process for the log-scale reproduction number. A log-scale representation ensures that the reproduction number is positive and that week-to-week changes are multiplicative rather than additive. Each strain has its own process, so strain dynamics are independent of one another. Future extensions will consider constraining each strain's reproduction number to have a single peak, and modelling relationships between strain dynamics.
 
 $$
-\log_{10}[s^\mathrm{cont}(\tau)] = \begin{cases}
+\log[\mathcal{R}^\mathrm{u}_{s,t_i}] \sim \mathrm{Normal}\left(\log[\mathcal{R}^\mathrm{u}_{s,t_{i-1}}] + \beta \left(\log[\mathcal{R}^\mathrm{u}_{s,t_{i-1}}] - \log[\mathcal{R}^\mathrm{u}_{s,t_{i-2}}]\right), \sigma_r \right)
+$$
+
+where $t_i$, $t_{i-1}$ and $t_{i-2}$ are days in three successive weeks, $\beta$ is an autoregression coefficient which makes week-to-week changes correlated, and $\sigma_r$ determines the overall variation in week-to-week changes. $\beta$ and $\sigma_r$ are shared across strains. We bound $\beta$ to be between 0 and 1 so that any changes in trend in $\mathcal{R}^\mathrm{u}_{s,t}$ are damped over time to a degree determined by $\beta$.
+
+# Wastewater model
+
+## Shedding
+
+From strain-specific incident infections $I_{s,t}$, we obtain a shedding trajectory $S_{s,t}$ by convolving incidence with the shedding kinetics $p(\tau)$, the proportion of virus shed $\tau$ days after infection, normalised to sum to 1:
+
+$$S_{s,t} = \sum_{\tau = 0}^{\tau_\mathrm{shed}} I_{s,t-\tau}\, p(\tau)$$
+
+As for the generation interval, the shedding kinetics are shared across strains to start. We model them as a discretised, scaled triangular distribution [@Larremore2021]:
+
+$$
+\log_{10}[p^\mathrm{cont}(\tau)] = \begin{cases}
   V_\mathrm{peak} \frac{\tau}{\tau_\mathrm{peak}} & \tau \leq \tau_\mathrm{peak} \\
   V_\mathrm{peak} \left( 1 - \frac{\tau - \tau_\mathrm{peak}}{\tau_\mathrm{shed} - \tau_\mathrm{peak}} \right) & \tau_\mathrm{peak} < \tau \leq \tau_\mathrm{shed} \\
   0 & \tau > \tau_\mathrm{shed}
 \end{cases}
 $$
 
-where $V_\mathrm{peak}$ is the peak number or viral genomes shed on any day, $\tau_\mathrm{peak}$ is the time from infection to peak shedding, and $\tau_\mathrm{shed}$ is the total duration of shedding.
+where $V_\mathrm{peak}$ is the peak number of viral genomes shed on any day, $\tau_\mathrm{peak}$ is the time from infection to peak shedding, and $\tau_\mathrm{shed}$ is the total duration of shedding. $p(\tau)$ is obtained by discretising $p^\mathrm{cont}(\tau)$ to days and normalising it to sum to 1, so the absolute scale of shedding is absorbed into $\kappa_s$ below.
 
-We then obtain the per-capita abundance of viral genomes in wastewater, $C_{s,t}$ :
+## Per capita abundance in wastewater
 
-$$C_{s,t} = \kappa_s\, \frac{S_{s,t}}{N}$$ where $N$ is the catchment population and $\kappa_s$ is a strain-specific scaling. $\kappa_s$ absorbs strain-specific genome copies shed per infection, in-sewer persistence, probe capture efficiency and reference genome length. $\kappa_s$ cannot be separated from the absolute scale of incidence using wastewater alone. A hierarchical prior on $\log \kappa_s$ across strains stabilises strains with sparse data. We do not expect an informative prior on $\kappa_s$ to be available.
+We then obtain the per capita abundance of viral genomes in wastewater, $C_{s,t}$:
 
-The form of the observation model then depends on whether we have reads mapped to each subtype or reference genome or allele counts for alleles that correspond to signature mutations of a viral variant.
+$$C_{s,t} = \kappa_s\, S_{s,t}$$
 
-### Subtype-specific read count observation model
+where $\kappa_s$ is a strain-specific scaling. There is no need to scale by the catchment population because $I_{s,t}$, and so $S_{s,t}$, are per capita. $\kappa_s$ absorbs strain-specific genome copies shed per infection, in-sewer persistence, probe capture efficiency and reference genome length. $\kappa_s$ cannot be separated from the absolute scale of incidence using wastewater alone; the clinical data anchor that scale. A hierarchical prior on $\log \kappa_s$ across strains stabilises strains with sparse data. We do not expect an informative prior on $\kappa_s$ to be available.
 
-We model the expected number of reads mapped to each subtype's reference genome with \$\mu\_{s,t}: <!--- Consider replacing t with i for the time points where samples were taken --->
-$$
-\mu_{s,t} = F_tC_{s,t}e^{\eta_t}
-$$
-where $F_t$ is the total number of filtered reads (the sequencing-depth offset) and $\eta_{t}$ is a sample-level random effect shared across subtypes that absorbs changes in the composition of the filtered read denominator and sample-to-sample variation in extraction and capture.
+The form of the observation model then depends on whether we have reads mapped to each subtype's reference genome, or allele counts at signature mutations of each variant.
 
-The number of filtered reads of mapped to the subtype $s$ reference genome, $Y_{s,t}$ is modeled with a negative binomial:
+## Subtype-specific read count observation model
+
+We model the expected number of reads mapped to subtype $s$'s reference genome in sample $i$, $\mu_{s,i}$, as:
 
 $$
-Y_{s,t} \sim \text{NegBin}(\mu_{s,t},\phi)
-$$
-where $\phi$ is the dispersion in the observed counts.
-
-### Subtype specific normalised read count observation model
-
-We note that if only normalised reads are available to fit to (e.g. reads per kilobase per million filtered reads, RPKMF), we can model the normalised reads $R_{s,t}$ as a lognormal, at the cost of losing the read-depth dependent sampling uncertainty.
-
-$$
-\log[R_{s,t}] \sim \mathrm{Normal}(\log[C_{s,t}], \sigma_{R})
+\mu_{s,i} = F_i\, C_{s,t(i)}\, e^{\eta_i}
 $$
 
-### Allele count observation model
+where $F_i$ is the total number of filtered reads in sample $i$ (the sequencing-depth offset) and $\eta_i$ is a sample-level random effect shared across subtypes. $\eta_i$ absorbs changes in the composition of the filtered-read denominator and sample-to-sample variation in extraction and capture.
 
-Variants within a virus share a reference, so per-variant read counts are not observed. We fit two likelihoods that separately inform the level and the variant composition of the pathogen.
-
-The observed number of reads mapped to the pathogen in sample $i$, $Y_t$, follows (a) with the expectation summed over variants:
-$$
-Y_{t} \sim \text{NegBin}(F_t e^{\eta_t} \sum_s C_{s,t(i)}, \phi)
-$$
-
-Following [@Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,t}$ (reads mapping to that site) and alternate-allele count $A_{j,t}$:
+The number of filtered reads mapped to the subtype $s$ reference genome, $Y_{s,i}$, is modelled with a negative binomial:
 
 $$
-A_{j,t} \sim \text{BetaBinomial}(D_{j,t}, p_{j,t}, \phi_A)
+Y_{s,i} \sim \mathrm{NegBinom}(\mu_{s,i}, \phi)
 $$
 
-where $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error, $D_{j,t}$ is the read depth at signature genomic site $j$, and $p_{j,t}$ is the expected alternate allele-frequency given by:
+where $\phi$ is the dispersion of the observed counts.
+
+## Subtype-specific normalised read count observation model
+
+If only normalised reads are available (e.g. reads per kilobase per million filtered reads, RPKMF), we can instead model the normalised reads $Z_{s,i}$ with a lognormal, at the cost of losing the depth-dependent sampling uncertainty:
 
 $$
-p_{j,t} = \sum_s w_{s,t} m_{s,j}
+\log[Z_{s,i}] \sim \mathrm{Normal}(\log[C_{s,t(i)}], \sigma_Z)
 $$
 
-where  $m_{s,j}$ is the lineage barcode matrix (1 if lineage $s$ carries the alternate allele at site $j$) and $w_{s,t}$ is the weight or proportion of each variant in the sample at time $t$, computed as:
+## Allele count observation model
+
+Variants within a virus share a reference genome, so per-variant read counts are not observed. We fit two likelihoods that separately inform the level and the variant composition of the pathogen.
+
+The number of reads mapped to the pathogen in sample $i$, $Y_i$, follows the subtype-level read count model with the expectation summed over variants:
+
+$$
+Y_i \sim \mathrm{NegBinom}\left(F_i\, e^{\eta_i} \sum_s C_{s,t(i)},\ \phi\right)
+$$
+
+Following Dreifuss et al. [@Dreifuss2026], at each signature genomic site $j$ with read depth $D_{j,i}$ (reads mapping to that site in sample $i$), the alternate allele count $A_{j,i}$ is modelled as:
+
+$$
+A_{j,i} \sim \mathrm{BetaBinomial}(D_{j,i}, p_{j,t(i)}, \phi_A)
+$$
+
+where $p_{j,t}$ is the expected alternate allele frequency and $\phi_A$ is an overdispersion parameter capturing excess variation from amplification, capture bias and sequencing error. The expected alternate allele frequency is:
+
+$$
+p_{j,t} = \sum_s w_{s,t}\, m_{s,j}
+$$
+
+where $m_{s,j}$ is the lineage barcode matrix (1 if variant $s$ carries the alternate allele at site $j$, 0 otherwise) and $w_{s,t}$ is the share of variant $s$ in wastewater at time $t$:
 
 $$
 w_{s,t} = \frac{C_{s,t}}{\sum_{s'} C_{s',t}}
 $$
 
-## Expected clinical cases/hospital admissions model
+# Clinical model
 
-Expected clinical cases/hospital admissions (hereby referred to as hospital admissions) are modeled as a convolution of strain-specific incident infections $I_{s,t}$ with a pathogen-level delay distribution $d(\tau)$, scaled by a strain-specific probability of hospital admission given infection, $\rho_s$ (strain-specific severity), and summed across all strains:
+## Expected clinical cases
 
-$$
-H(t)= \omega(t)N \sum_{s}\rho_s \sum_{\tau =0}^{\tau = T_d}I_{s, t-\tau}d(\tau)
-$$
-
-Where $N$ is the population size and $T_d$ is the maximum delay from infection to hospitalization that we consider. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype.
-
-$\omega(t)$ accounts for day-of-week effects in hospital reporting. If $t$ and $t'$ are the same day of the week, $\omega(t) = \omega(t')$. The seven values that $\omega(t)$ takes on (given by the length-7 vector $\vec{\omega}$) are constrained to be non-negative and have a mean of 1 (so $\frac{\vec{\omega}}{7}$ is a simplex). This allows us to model the possibility that certain days of the week could have systematically high or low admissions reporting while holding the predicted weekly total reported admissions constant (i.e. the predicted weekly total is the same with and without these day-of-week reporting effects).
-
-### Hospital admissions or cases observation model(s)
-
-If only weekly data are available, we sum over the 7-days of the week to obtain weekly total expected hospital admissions.
-
-#### Observation model of count data of cases or hospital admissions
-
-We model the observed hospital admission counts $H^{obs}_t$ as:
+Expected clinical cases or hospital admissions (hereafter hospital admissions) are modelled as a convolution of strain-specific incident infections $I_{s,t}$ with a delay distribution $d(\tau)$ from infection to admission, shared across strains, scaled by a strain-specific probability of admission given infection $\rho_s$ (strain-specific severity), and summed across all strains:
 
 $$
-H^{obs}_t \sim \mathrm{NegBinom}(H(t), \phi_h)
+H_t = \omega_t\, N \sum_s \rho_s\, I^d_{s,t}, \qquad I^d_{s,t} = \sum_{\tau = 0}^{T_d} I_{s,t-\tau}\, d(\tau)
 $$
 
-#### Observation model of percent of visits or per capita hospital admissions
+where $N$ is the population size, $T_d$ is the maximum delay from infection to admission that we consider, and $I^d_{s,t}$ is the delayed per capita incidence of strain $s$. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype. In the first version of the model, severity is shared across strains ($\rho_s = \rho$), since strain-specific severity is only weakly identified without clinical strain data.
 
-We model the observed percent of ED visits due to a virus, $p_t^{obs}$ as:
+$\omega_t$ accounts for day-of-week effects in reporting. If $t$ and $t'$ are the same day of the week, $\omega_t = \omega_{t'}$. The seven values that $\omega_t$ takes (given by the length-7 vector $\vec{\omega}$) are constrained to be non-negative and have a mean of 1 (so $\vec{\omega}/7$ is a simplex). This allows certain days of the week to have systematically high or low reported admissions while holding the predicted weekly total constant (i.e. the predicted weekly total is the same with and without day-of-week effects).
 
-$$
-\log(p^{obs}_t) \sim \text{Normal}(\log(\pi_t), \sigma_H)
-$$
+## Clinical observation models
 
-where $\pi_t = \frac{H(t)}{V(t)}$ where $V(t) = H(t) + b(t)$ where $b(t)$ is some baseline rate of non-pathogen-specific ED visits. =
+If only weekly data are available, we sum over the 7 days of the week to obtain weekly total expected hospital admissions.
 
-## Observation model of clinica strain-proportions
+### Counts of cases or hospital admissions
 
-Whether we have subtype-resolved positive tests or clinical genomes designated a particular variant, we will fit a multinomial observation model to to the observed distribution of individual-level clinical tests of a particular subtype/variant $T_{s,t}$:
+We model the observed hospital admission counts $H^\mathrm{obs}_t$ as:
 
 $$
-T_{s,t} \sim \text{Multinomial}(\sum_s T_{s,t}, \theta_{s,t} )
+H^\mathrm{obs}_t \sim \mathrm{NegBinom}(H_t, \phi_H)
 $$
 
-Where $\theta_{s,t}$ is the model-predicted strain's share of clinical strain tests. In the simplest case, this could be treated as the model predicted share of infections e.g. ( $\theta_{s,t} = \frac{I_{s,t}}{\sum_s' I_{s',t}}$ ) or the model predicted share of hospital admissions ( $\theta_{s,t} = \frac{\rho_s \sum_{\tau}I_{s, t-\tau}d(\tau)}{ \sum_{s}\rho_s \sum_{\tau}I_{s, t-\tau}d(\tau)}$.) However, lab testing and/or clinical genomic sequences likely comes from a mixture of severe (hospitalised) and cases in a clinic, reflecting community cases. We can estimate or set the share $q$ of strain tests that come from the community, and assume the rest are from the hospitalised patients, in proportion to the infections times the severity. Therefore each subtypes infections are weighted by $\omega_s$ where:
+### Percentage of emergency department visits
+
+We model the observed proportion of emergency department (ED) visits due to the pathogen, $\pi^\mathrm{obs}_t$, as:
 
 $$
-\omega_s = q + (1 - q) \, \frac{h_s}{\bar h}, \qquad \bar h = \tfrac{1}{s} \textstyle\sum_s h_s,
+\log[\pi^\mathrm{obs}_t] \sim \mathrm{Normal}(\log[\pi_t], \sigma_\pi)
 $$
 
-Which would then define $\theta_{s,t} =  \frac{w_sI_{s,t}}{\sum_s' I_{s',t}}$
+where $\pi_t = H_t / (H_t + b_t)$ and $b_t$ is the expected number of ED visits not due to the pathogen.
 
-### Fitting different combinations of data streams
+## Clinical strain proportions
 
-The model is set up to fit jointly any combination of data streams (wastewater metagenomic read counts, clinical cases, and/or strain-resolved clinical case counts). Without strong priors, not all parameters are identifiable without anchoring to other datasets. For example, strain-resolved severity might require clinical cases, wastewater reads, and clinical strain proportions.
+Whether we have subtype-resolved positive tests or clinical genomes designated to a variant, we fit a multinomial observation model to the observed counts of clinical tests or genomes of each strain, $T_{s,t}$. Writing $\vec{T}_t = (T_{1,t}, \dots, T_{K,t})$ and $n_t = \sum_s T_{s,t}$:
+
+$$
+\vec{T}_t \sim \mathrm{Multinomial}(n_t, \vec{\theta}_t)
+$$
+
+where $\theta_{s,t}$ is the model-predicted share of clinical tests that are of strain $s$. In the simplest cases, this could be the share of delayed infections, $I^d_{s,t} / \sum_{s'} I^d_{s',t}$, or the share of hospital admissions, $\rho_s I^d_{s,t} / \sum_{s'} \rho_{s'} I^d_{s',t}$. However, clinical tests and genomes are likely to come from a mixture of hospitalised patients and community cases. We can estimate or set the share $q$ of strain tests that come from the community, with the rest from hospitalised patients, so that:
+
+$$
+\theta_{s,t} = q\, \frac{I^d_{s,t}}{\sum_{s'} I^d_{s',t}} + (1 - q)\, \frac{\rho_s\, I^d_{s,t}}{\sum_{s'} \rho_{s'}\, I^d_{s',t}}
+$$
+
+## Fitting different combinations of data streams
+
+The model can be fitted jointly to any combination of data streams (wastewater metagenomic read counts, clinical cases, and/or strain-resolved clinical counts). Without strong priors, not all parameters are identifiable without anchoring to other data streams. For example, strain-specific severity might require clinical cases, wastewater reads and clinical strain proportions.
+
+# Notation {#notation}
+
+| Symbol | Description | Indexed by |
+|---|---|---|
+| $s$, $K$ | Strain index, number of strains | |
+| $t$ | Day | |
+| $i$, $t(i)$ | Wastewater sample index, day sample $i$ was collected | |
+| $I_{s,t}$ | Per capita incident infections | strain, day |
+| $I_{s,0}$, $r_s$ | Initial per capita incidence and initial growth rate | strain |
+| $\iota_s$ | Per capita importation | strain |
+| $g(\tau)$, $T_g$ | Generation interval and its maximum | shared |
+| $\mathcal{R}^\mathrm{u}_{s,t}$, $\mathcal{R}^\mathrm{adj}_{s,t}$ | Unadjusted and feedback-adjusted instantaneous reproduction number | strain, day |
+| $\gamma$ | Infection feedback strength | shared |
+| $\beta$, $\sigma_r$ | Autoregression coefficient and standard deviation of the weekly process | shared |
+| $p(\tau)$, $\tau_\mathrm{peak}$, $\tau_\mathrm{shed}$, $V_\mathrm{peak}$ | Shedding kinetics and its parameters | shared |
+| $S_{s,t}$ | Per capita shedding trajectory | strain, day |
+| $\kappa_s$ | Wastewater scaling (shedding, persistence, capture, reference length) | strain |
+| $C_{s,t}$ | Per capita abundance in wastewater | strain, day |
+| $F_i$ | Total filtered reads (data) | sample |
+| $\eta_i$ | Sample-level random effect | sample |
+| $Y_{s,i}$, $\mu_{s,i}$ | Observed (data) and expected reads mapped to subtype $s$ | strain, sample |
+| $\phi$ | Read count dispersion | shared |
+| $Z_{s,i}$, $\sigma_Z$ | Normalised reads (data) and their standard deviation | strain, sample |
+| $Y_i$ | Reads mapped to the pathogen (data) | sample |
+| $A_{j,i}$, $D_{j,i}$ | Alternate allele count and read depth at signature site $j$ (data) | site, sample |
+| $p_{j,t}$, $\phi_A$ | Expected alternate allele frequency and its overdispersion | site, day |
+| $m_{s,j}$ | Lineage barcode matrix (data) | strain, site |
+| $w_{s,t}$ | Share of strain $s$ in wastewater | strain, day |
+| $d(\tau)$, $T_d$ | Delay from infection to admission and its maximum | shared |
+| $I^d_{s,t}$ | Delayed per capita incidence | strain, day |
+| $\rho_s$ | Probability of admission given infection (severity) | strain |
+| $N$ | Population size (data) | |
+| $\omega_t$ | Day-of-week reporting effect | day of week |
+| $H_t$, $H^\mathrm{obs}_t$, $\phi_H$ | Expected and observed (data) admissions and their dispersion | day |
+| $\pi_t$, $\pi^\mathrm{obs}_t$, $\sigma_\pi$, $b_t$ | Expected and observed (data) proportion of ED visits, standard deviation, expected non-pathogen ED visits | day |
+| $T_{s,t}$, $n_t$ | Clinical tests or genomes of strain $s$ (data) and their total | strain, day |
+| $\theta_{s,t}$ | Expected share of clinical tests of strain $s$ | strain, day |
+| $q$ | Share of clinical tests from the community | shared |
 
 # References
