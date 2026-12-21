@@ -47,6 +47,8 @@ $$I_{s,t} = I_{s,0} \exp(r_s t)$$
 
 where $I_{s,0}$ is the initial per capita incidence of strain $s$ and $r_s$ is its initial exponential growth rate.
 
+The same initialisation is used for strains that emerge during the analysis period, rather than estimating an explicit introduction date. The prior on $\log[I_{s,0}]$ is wide enough to allow very low initial incidence, so a strain that is effectively absent at $t_0$ starts at a negligible level and only reaches detectable levels later, through $r_s$ and $\mathcal{R}^\mathrm{u}_{s,t}$. The data cannot distinguish an early introduction followed by slow growth from a later introduction followed by faster growth, so the timing of emergence is implied by these parameters rather than estimated directly. The importation term $\iota_s$ remains a small background rate.
+
 ### Strain-specific infection feedback
 
 We decompose the strain-specific instantaneous reproduction number into two components: an *unadjusted* instantaneous reproduction number $\mathcal{R}^\mathrm{u}_{s,t}$ and a damping term that accounts for the effect of recent infections on the instantaneous reproduction number [@Asher2018]. We assume that infection feedback depends on each strain's own recent infections (no cross-immunity), weighted by the generation interval. A later extension will make feedback depend on total incidence, to account for both cross-strain immunity and behaviour change in response to total incidence. The damping term is defined as:
