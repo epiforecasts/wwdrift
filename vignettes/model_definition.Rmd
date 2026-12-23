@@ -23,7 +23,7 @@ vignette: >
 
 This document details the generative model used by `wwdrift` to infer strain-specific infection dynamics jointly from wastewater metagenomic sequencing data and clinical surveillance data. It builds on the `wwinference` package and its model definition [@johnson2026wwinference], extending the model to incorporate multiple viral strains and a wider range of observed data streams. The package is intended to be fitted flexibly to one or more data streams that reflect both transmission dynamics and evolutionary dynamics, specifically the level of infections and the proportion of infections from particular strains (subtypes or variants). We describe the latent components of the model and then the observation model for each data stream.
 
-The first version of this model fits wastewater and clinical data from the same catchment area for a single location. We will later extend it to allow a flexible structure mapping wastewater and clinical data streams at different geographic granularities.
+The first version of this model fits wastewater and clinical data from the same catchment area for a single location. We will later extend it to allow a flexible structure mapping multiple wastewater and clinical data streams at different geographic granularities.
 
 Throughout, strains are indexed by $s = 1, \dots, K$ and days by $t$. A strain is a subtype or a variant, depending on the granularity of the analysis. Wastewater samples are indexed by $i$, with sample $i$ collected on day $t(i)$. See the [Notation](#notation) appendix for a summary of all symbols.
 
@@ -37,7 +37,7 @@ $$I_{s,t} = \mathcal{R}^\mathrm{adj}_{s,t} \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, 
 
 where $g_s(\tau)$ is the discretised generation interval of strain $s$, which describes the distribution of times from incident infection to secondary infection, and $T_g$ is the maximum generation interval. $\mathcal{R}^\mathrm{adj}_{s,t}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$. $\iota_s$ is a strain-specific per capita importation term, which means that incidence of a strain never collapses to zero and the strain regrows whenever $\mathcal{R}^\mathrm{adj}_{s,t} > 1$.
 
-To start, every strain's generation interval uses the same fixed values or priors as `wwinference`, so $g_s(\tau)$ is identical across strains. Strain-specific values or priors can be introduced later. If the generation interval parameters are estimated, they should be pooled across strains, as the data alone cannot distinguish strain-specific generation intervals from strain-specific reproduction numbers.
+To start, every strain's generation interval uses the same fixed values or the same priors, so $g_s(\tau)$ is identical across strains.
 
 ### Initial conditions
 
@@ -208,10 +208,10 @@ The model can be fitted jointly to any combination of data streams (wastewater m
 # Notation {#notation}
 
 | Symbol | Description | Indexed by |
-|---|---|---|
-| $s$, $K$ | Strain index, number of strains | |
-| $t$ | Day | |
-| $i$, $t(i)$ | Wastewater sample index, day sample $i$ was collected | |
+|------------------------|------------------------|------------------------|
+| $s$, $K$ | Strain index, number of strains |  |
+| $t$ | Day |  |
+| $i$, $t(i)$ | Wastewater sample index, day sample $i$ was collected |  |
 | $I_{s,t}$ | Per capita incident infections | strain, day |
 | $I_{s,0}$, $r_s$ | Initial per capita incidence and initial growth rate | strain |
 | $\iota_s$ | Per capita importation | strain |
@@ -236,7 +236,7 @@ The model can be fitted jointly to any combination of data streams (wastewater m
 | $d(\tau)$, $T_d$ | Delay from infection to admission and its maximum | shared |
 | $I^d_{s,t}$ | Delayed per capita incidence | strain, day |
 | $\rho_s$ | Probability of admission given infection (severity) | strain |
-| $N$ | Population size (data) | |
+| $N$ | Population size (data) |  |
 | $\omega_t$ | Day-of-week reporting effect | day of week |
 | $H_t$, $H^\mathrm{obs}_t$, $\phi_H$ | Expected and observed (data) admissions and their dispersion | day |
 | $\pi_t$, $\pi^\mathrm{obs}_t$, $\sigma_\pi$, $b_t$ | Expected and observed (data) proportion of ED visits, standard deviation, expected non-pathogen ED visits | day |
