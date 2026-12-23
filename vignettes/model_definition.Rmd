@@ -25,7 +25,7 @@ This document details the generative model used by `wwdrift` to infer strain-spe
 
 The first version of this model fits wastewater and clinical data from the same catchment area for a single location. We will later extend it to allow a flexible structure mapping multiple wastewater and clinical data streams at different geographic granularities.
 
-Throughout, strains are indexed by $s = 1, \dots, K$ and days by $t$. A strain is a subtype or a variant, depending on the granularity of the analysis. Wastewater samples are indexed by $i$, with sample $i$ collected on day $t(i)$. See the [Notation](#notation) appendix for a summary of all symbols.
+Throughout, strains are indexed by $s = 1, \dots, K$ and days by $t$. A strain is a subtype or a variant. Wastewater samples are indexed by $i$, with a sample $i$ collected on day $t(i)$. See the [Notation](#notation) appendix for a summary of all symbols.
 
 # Latent infection model
 
@@ -37,17 +37,17 @@ $$I_{s,t} = \mathcal{R}^\mathrm{adj}_{s,t} \sum_{\tau = 1}^{T_g} I_{s,t-\tau}\, 
 
 where $g_s(\tau)$ is the discretised generation interval of strain $s$, which describes the distribution of times from incident infection to secondary infection, and $T_g$ is the maximum generation interval. $\mathcal{R}^\mathrm{adj}_{s,t}$ is the strain-specific instantaneous reproduction number damped by infection feedback, representing the expected number of secondary infections arising from every individual infected with strain $s$ at time $t$. $\iota_s$ is a strain-specific per capita importation term, which means that incidence of a strain never collapses to zero and the strain regrows whenever $\mathcal{R}^\mathrm{adj}_{s,t} > 1$.
 
-To start, every strain's generation interval uses the same fixed values or the same priors, so $g_s(\tau)$ is identical across strains.
+To start, every strain's generation interval uses the same fixed values, so $g_s(\tau)$ is identical across strains. Later, we might allow for the generation interval to be estimated with strong priors, hierarchically across strains (so that strains with limited data regress back towards the average across strains).
 
 ### Initial conditions
 
-Following `wwinference`, for each strain the renewal process is initialised with an exponential growth phase [@EpiNow2] before the calibration start time $t_0$:
+For each strain the renewal process is initialised with an exponential growth phase [@EpiNow2] before the calibration start time $t_0$:
 
 $$I_{s,t} = I_{s,0} \exp(r_s t)$$
 
 where $I_{s,0}$ is the initial per capita incidence of strain $s$ and $r_s$ is its initial exponential growth rate.
 
-The same initialisation is used for strains that emerge during the analysis period, rather than estimating an explicit introduction date. The prior on $\log[I_{s,0}]$ is wide enough to allow very low initial incidence, so a strain that is effectively absent at $t_0$ starts at a negligible level and only reaches detectable levels later, through $r_s$ and $\mathcal{R}^\mathrm{u}_{s,t}$. The data cannot distinguish an early introduction followed by slow growth from a later introduction followed by faster growth, so the timing of emergence is implied by these parameters rather than estimated directly. The importation term $\iota_s$ remains a small background rate.
+The same initialisation is used for strains that "emerge" (become detectable) during the analysis period, rather than estimating an explicit introduction date. The prior on $\log[I_{s,0}]$ is wide enough to allow very low initial incidence, so a strain that is effectively absent at $t_0$ starts at a negligible level and only reaches detectable levels later, through $r_s$ and $\mathcal{R}^\mathrm{u}_{s,t}$. The data cannot distinguish an early introduction followed by slow growth from a later introduction followed by faster growth, so the timing of emergence is implied by these parameters rather than estimated directly. The importation term $\iota_s$ remains a small background rate.
 
 ### Strain-specific infection feedback
 
@@ -161,7 +161,7 @@ $$
 H_t = \omega_t\, N \sum_s \rho_s\, I^d_{s,t}, \qquad I^d_{s,t} = \sum_{\tau = 0}^{T_d} I_{s,t-\tau}\, d(\tau)
 $$
 
-where $N$ is the population size, $T_d$ is the maximum delay from infection to admission that we consider, and $I^d_{s,t}$ is the delayed per capita incidence of strain $s$. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype. In the first version of the model, severity is shared across strains ($\rho_s = \rho$), since strain-specific severity is only weakly identified without clinical strain data.
+where $N$ is the population size, $T_d$ is the maximum delay from infection to admission that we consider, and $I^d_{s,t}$ is the delayed per capita incidence of strain $s$. $\rho_s$ is given a strong prior based on literature estimates of influenza severity by subtype.
 
 $\omega_t$ accounts for day-of-week effects in reporting. If $t$ and $t'$ are the same day of the week, $\omega_t = \omega_{t'}$. The seven values that $\omega_t$ takes (given by the length-7 vector $\vec{\omega}$) are constrained to be non-negative and have a mean of 1 (so $\vec{\omega}/7$ is a simplex). This allows certain days of the week to have systematically high or low reported admissions while holding the predicted weekly total constant (i.e. the predicted weekly total is the same with and without day-of-week effects).
 
