@@ -22,11 +22,15 @@ Imports:
     cmdstanr,
     posterior
 Suggests:
+    bookdown,
+    knitr,
+    rmarkdown,
     spelling,
     testthat (>= 3.1.9)
 Additional_repositories:
     https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
+VignetteBuilder: knitr
 Encoding: UTF-8
 Language: en-GB
 Roxygen: list(markdown = TRUE)
